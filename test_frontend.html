@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HKK Price API Tester</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 3px solid #4CAF50;
+            padding-bottom: 10px;
+        }
+        .search-box {
+            margin: 20px 0;
+            display: flex;
+            gap: 10px;
+        }
+        input[type="text"] {
+            flex: 1;
+            padding: 12px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        .loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+        .results {
+            margin-top: 30px;
+        }
+        .card {
+            background: #f9f9f9;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 8px;
+            border-left: 4px solid #4CAF50;
+            display: flex;
+            gap: 15px;
+            align-items: flex-start;
+        }
+        .card-image {
+            width: 150px;
+            height: 210px;
+            object-fit: cover;
+            border-radius: 5px;
+            border: 2px solid #ddd;
+        }
+        .card-info {
+            flex: 1;
+        }
+        .card-name {
+            font-size: 18px;
+            font-weight: bold;
+            color: #333;
+            margin-bottom: 5px;
+        }
+        .card-price {
+            font-size: 24px;
+            color: #4CAF50;
+            font-weight: bold;
+            margin: 10px 0;
+        }
+        .card-shop {
+            display: inline-block;
+            background: #2196F3;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        .card-flags {
+            display: inline-block;
+            background: #ff9800;
+            color: white;
+            padding: 4px 10px;
+            border-radius: 15px;
+            font-size: 12px;
+            margin-right: 5px;
+        }
+        .metadata {
+            margin-top: 10px;
+            padding: 10px;
+            background: white;
+            border-radius: 5px;
+            font-size: 14px;
+            color: #666;
+        }
+        .metadata-label {
+            font-weight: bold;
+            color: #333;
+        }
+        .error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 15px;
+            border-radius: 5px;
+            border-left: 4px solid #c62828;
+        }
+        .summary {
+            background: #e3f2fd;
+            padding: 15px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+        }
+        .api-url {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            margin: 10px 0;
+            word-break: break-all;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎴 HKK Price Aggregator Tester</h1>
+        
+        <div class="search-box">
+            <input 
+                type="text" 
+                id="searchInput" 
+                placeholder="Írd be a kártya nevét (pl. Erdauin Csillaga)"
+                value="Erdauin Csillaga"
+            >
+            <button id="searchBtn" onclick="searchCard()">🔍 Keresés</button>
+        </div>
+
+        <div id="apiUrl" class="api-url" style="display:none;"></div>
+        
+        <div id="loading" class="loading" style="display:none;">
+            ⏳ Keresés folyamatban...
+        </div>
+        
+        <div id="results" class="results"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8001';
+
+        // Enter billentyűre is keressen
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchCard();
+            }
+        });
+
+        async function searchCard() {
+            const cardName = document.getElementById('searchInput').value.trim();
+            if (!cardName) {
+                alert('Adj meg egy kártyanevet!');
+                return;
+            }
+
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const apiUrl = document.getElementById('apiUrl');
+            const searchBtn = document.getElementById('searchBtn');
+
+            // UI reset
+            loading.style.display = 'block';
+            results.innerHTML = '';
+            searchBtn.disabled = true;
+
+            // API URL megjelenítése
+            const url = `${API_BASE}/api/prices?cardName=${encodeURIComponent(cardName)}`;
+            apiUrl.style.display = 'block';
+            apiUrl.innerHTML = `<strong>API URL:</strong> ${url}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+
+                if (!response.ok) {
+                    results.innerHTML = `<div class="error">❌ Hiba: ${data.detail || 'Ismeretlen hiba'}</div>`;
+                    return;
+                }
+
+                displayResults(data);
+            } catch (error) {
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+                results.innerHTML = `<div class="error">❌ Hiba: ${error.message}<br><br>Biztosítsd, hogy a szerver fut: <code>python -m uvicorn main:app --host 127.0.0.1 --port 8001 --reload</code></div>`;
+            }
+        }
+
+        function displayResults(data) {
+            const results = document.getElementById('results');
+            const cardName = data.cardName;
+            const items = data.results;
+
+            if (!items || items.length === 0) {
+                results.innerHTML = '<div class="error">❌ Nincs találat</div>';
+                return;
+            }
+
+            // Összesítés
+            const uniqueShops = [...new Set(items.map(r => r.shop))];
+            const minPrice = Math.min(...items.map(r => r.price));
+            const maxPrice = Math.max(...items.map(r => r.price));
+
+            let html = `
+                <div class="summary">
+                    <h2>📊 Összesítés: ${cardName}</h2>
+                    <p><strong>Találatok:</strong> ${items.length} db (${uniqueShops.length} shop)</p>
+                    <p><strong>Ár tartomány:</strong> ${minPrice} - ${maxPrice} Ft</p>
+                </div>
+            `;
+
+            // Minden találat
+            items.forEach(item => {
+                const flags = item.flags && item.flags.length > 0 
+                    ? item.flags.map(f => `<span class="card-flags">${f}</span>`).join(' ')
+                    : '';
+                
+                const metadata = item.cardId ? `
+                    <div class="metadata">
+                        <div><span class="metadata-label">🆔 Card ID:</span> ${item.cardId}</div>
+                        <div><span class="metadata-label">🏷️ Típusok:</span> ${item.types ? item.types.join(', ') : 'N/A'}</div>
+                        <div><span class="metadata-label">🎨 Színek:</span> ${item.colors ? item.colors.join(', ') : 'N/A'}</div>
+                        <div><span class="metadata-label">⭐ Ritkaság:</span> ${item.rarity || 'N/A'}</div>
+                        ${item.text ? `<div><span class="metadata-label">📜 Szöveg:</span> ${item.text.substring(0, 150)}...</div>` : ''}
+                        <div><span class="metadata-label">🔗 HKK:</span> <a href="${item.hkkUrl}" target="_blank">Részletek</a></div>
+                    </div>
+                ` : '';
+
+                html += `
+                    <div class="card">
+                        ${item.imageUrl ? `<img src="${item.imageUrl}" class="card-image" alt="${item.name}" onerror="this.style.display='none'">` : ''}
+                        <div class="card-info">
+                            <div class="card-name">${item.name}</div>
+                            <div>
+                                <span class="card-shop">${item.shop}</span>
+                                ${flags}
+                            </div>
+                            <div class="card-price">${item.price} Ft</div>
+                            <div>
+                                <a href="${item.productUrl}" target="_blank">🛒 Vásárlás</a>
+                                ${item.inStock ? '✅ Raktáron' : '⚠️ Nincs raktáron'}
+                            </div>
+                            ${metadata}
+                        </div>
+                    </div>
+                `;
+            });
+
+            results.innerHTML = html;
+        }
+
+        // Automatikus keresés betöltéskor
+        window.addEventListener('load', () => {
+            searchCard();
+        });
+    </script>
+</body>
+</html>

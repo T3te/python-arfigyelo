@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎴 HKK Grouped Price Aggregator</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+
+        h1 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 30px;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .search-box input {
+            flex: 1;
+            padding: 15px 20px;
+            border: 2px solid #667eea;
+            border-radius: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .search-box input:focus {
+            border-color: #764ba2;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .search-box button {
+            padding: 15px 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .search-box button:hover {
+            transform: translateY(-2px);
+        }
+
+        .search-box button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .api-url {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-family: monospace;
+            font-size: 14px;
+            overflow-x: auto;
+            display: none;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            display: none;
+        }
+
+        .loading::after {
+            content: "⏳ Keresés...";
+            font-size: 20px;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .summary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 30px;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            text-align: center;
+        }
+
+        .summary-item h3 {
+            font-size: 2em;
+            margin-bottom: 5px;
+        }
+
+        .summary-item p {
+            opacity: 0.9;
+            font-size: 0.9em;
+        }
+
+        .group-container {
+            margin-bottom: 30px;
+            border: 2px solid #e0e0e0;
+            border-radius: 15px;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+
+        .group-container:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .group-header {
+            padding: 20px;
+            cursor: pointer;
+            transition: background 0.3s;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .group-header:hover {
+            background: #f8f9fa;
+        }
+
+        .variant-sima .group-header {
+            background: linear-gradient(135deg, #84fab0 0%, #8fd3f4 100%);
+        }
+
+        .variant-foil .group-header {
+            background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        }
+
+        .variant-full-art .group-header {
+            background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%);
+        }
+
+        .variant-golden .group-header {
+            background: linear-gradient(135deg, #f6d365 0%, #fda085 100%);
+        }
+
+        .group-title {
+            flex: 1;
+        }
+
+        .variant-badge {
+            font-size: 1.8em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .group-stats {
+            display: flex;
+            gap: 20px;
+            font-size: 0.9em;
+            color: #555;
+        }
+
+        .group-stats span {
+            background: white;
+            padding: 5px 12px;
+            border-radius: 20px;
+        }
+
+        .toggle-icon {
+            font-size: 1.5em;
+            transition: transform 0.3s;
+        }
+
+        .toggle-icon.open {
+            transform: rotate(180deg);
+        }
+
+        .group-items {
+            display: none;
+            padding: 0;
+        }
+
+        .group-items.open {
+            display: block;
+        }
+
+        .item-card {
+            padding: 20px;
+            border-top: 1px solid #e0e0e0;
+            display: grid;
+            grid-template-columns: 80px 1fr auto;
+            gap: 20px;
+            align-items: center;
+            transition: background 0.2s;
+        }
+
+        .item-card:hover {
+            background: #f8f9fa;
+        }
+
+        .item-image {
+            width: 80px;
+            height: 80px;
+            object-fit: contain;
+            border-radius: 8px;
+            border: 1px solid #e0e0e0;
+        }
+
+        .item-info {
+            flex: 1;
+        }
+
+        .item-name {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .item-shop {
+            color: #667eea;
+            font-weight: 600;
+            margin-bottom: 5px;
+        }
+
+        .item-flags {
+            display: flex;
+            gap: 5px;
+            flex-wrap: wrap;
+            margin-top: 5px;
+        }
+
+        .flag-badge {
+            background: #667eea;
+            color: white;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75em;
+            font-weight: bold;
+        }
+
+        .item-meta {
+            font-size: 0.85em;
+            color: #666;
+            margin-top: 5px;
+        }
+
+        .item-price {
+            text-align: right;
+        }
+
+        .price-value {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 5px;
+        }
+
+        .item-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-size: 0.9em;
+            transition: all 0.2s;
+            border: none;
+            cursor: pointer;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #764ba2;
+        }
+
+        .stock-badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.85em;
+            font-weight: bold;
+        }
+
+        .stock-in {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .stock-out {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            border-left: 4px solid #f5c6cb;
+        }
+
+        #results {
+            margin-top: 30px;
+        }
+
+        .metadata-section {
+            margin-top: 10px;
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: 0.85em;
+            color: #666;
+        }
+
+        .metadata-row {
+            margin: 3px 0;
+        }
+
+        .metadata-label {
+            font-weight: 600;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎴 HKK Grouped Price Aggregator</h1>
+        
+        <div class="search-box">
+            <input type="text" id="searchInput" placeholder="Írd be a kártya nevét (pl. Fehér holló)" value="Fehér holló">
+            <button id="searchBtn" onclick="searchCard()">🔍 Keresés</button>
+        </div>
+
+        <div id="apiUrl" class="api-url"></div>
+        <div id="loading" class="loading"></div>
+        <div id="results"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8001';
+
+        // Enter billentyűre is keressen
+        document.getElementById('searchInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                searchCard();
+            }
+        });
+
+        async function searchCard() {
+            const cardName = document.getElementById('searchInput').value.trim();
+            if (!cardName) {
+                alert('Adj meg egy kártyanevet!');
+                return;
+            }
+
+            const loading = document.getElementById('loading');
+            const results = document.getElementById('results');
+            const apiUrl = document.getElementById('apiUrl');
+            const searchBtn = document.getElementById('searchBtn');
+
+            // UI reset
+            loading.style.display = 'block';
+            results.innerHTML = '';
+            searchBtn.disabled = true;
+
+            // API URL megjelenítése
+            const url = `${API_BASE}/api/grouped-prices?cardName=${encodeURIComponent(cardName)}`;
+            apiUrl.style.display = 'block';
+            apiUrl.innerHTML = `<strong>API URL:</strong> ${url}`;
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+
+                if (!response.ok) {
+                    results.innerHTML = `<div class="error">❌ Hiba: ${data.detail || 'Ismeretlen hiba'}</div>`;
+                    return;
+                }
+
+                displayGroupedResults(data);
+            } catch (error) {
+                loading.style.display = 'none';
+                searchBtn.disabled = false;
+                results.innerHTML = `<div class="error">❌ Hiba: ${error.message}<br><br>Biztosítsd, hogy a szerver fut: <code>python -m uvicorn main:app --host 127.0.0.1 --port 8001 --reload</code></div>`;
+            }
+        }
+
+        function displayGroupedResults(data) {
+            const results = document.getElementById('results');
+            const groups = data.groups;
+
+            if (!groups || groups.length === 0) {
+                results.innerHTML = '<div class="error">❌ Nincs találat</div>';
+                return;
+            }
+
+            // Összesítés
+            let html = `
+                <div class="summary">
+                    <div class="summary-item">
+                        <h3>${data.totalResults}</h3>
+                        <p>Összes találat</p>
+                    </div>
+                    <div class="summary-item">
+                        <h3>${data.totalGroups}</h3>
+                        <p>Variant csoport</p>
+                    </div>
+                    <div class="summary-item">
+                        <h3>${new Set(groups.flatMap(g => g.items.map(i => i.shop))).size}</h3>
+                        <p>Webshop</p>
+                    </div>
+                </div>
+            `;
+
+            // Minden csoport megjelenítése
+            groups.forEach((group, index) => {
+                const variantClass = `variant-${group.variant.toLowerCase().replace('-', '')}`;
+                const variantEmoji = getVariantEmoji(group.variant);
+                
+                html += `
+                    <div class="group-container ${variantClass}">
+                        <div class="group-header" onclick="toggleGroup(${index})">
+                            <div class="group-title">
+                                <div class="variant-badge">${variantEmoji} ${group.variant}</div>
+                                <div class="group-stats">
+                                    <span>📦 ${group.items.length} találat</span>
+                                    <span>🏪 ${group.shopCount} shop</span>
+                                    <span>💰 ${group.minPrice} - ${group.maxPrice} Ft</span>
+                                </div>
+                            </div>
+                            <div class="toggle-icon" id="toggle-${index}">▼</div>
+                        </div>
+                        <div class="group-items" id="items-${index}">
+                            ${renderGroupItems(group.items)}
+                        </div>
+                    </div>
+                `;
+            });
+
+            results.innerHTML = html;
+
+            // Első csoport automatikusan nyitva
+            toggleGroup(0);
+        }
+
+        function renderGroupItems(items) {
+            return items.map(item => {
+                const flags = item.flags && item.flags.length > 0 
+                    ? item.flags.map(f => `<span class="flag-badge">${f}</span>`).join(' ')
+                    : '';
+                
+                const metadata = item.cardId ? `
+                    <div class="metadata-section">
+                        <div class="metadata-row"><span class="metadata-label">🆔 Card ID:</span> ${item.cardId}</div>
+                        ${item.types ? `<div class="metadata-row"><span class="metadata-label">🏷️ Típusok:</span> ${item.types.join(', ')}</div>` : ''}
+                        ${item.colors ? `<div class="metadata-row"><span class="metadata-label">🎨 Színek:</span> ${item.colors.join(', ')}</div>` : ''}
+                        ${item.rarity ? `<div class="metadata-row"><span class="metadata-label">⭐ Ritkaság:</span> ${item.rarity}</div>` : ''}
+                        ${item.hkkUrl ? `<div class="metadata-row"><span class="metadata-label">🔗 HKK:</span> <a href="${item.hkkUrl}" target="_blank">Részletek</a></div>` : ''}
+                    </div>
+                ` : '';
+
+                return `
+                    <div class="item-card">
+                        <img src="${item.imageUrl || item.shopImageUrl || 'https://via.placeholder.com/80'}" 
+                             class="item-image" 
+                             alt="${item.name}"
+                             onerror="this.src='https://via.placeholder.com/80?text=No+Image'">
+                        <div class="item-info">
+                            <div class="item-name">${item.name}</div>
+                            <div class="item-shop">🏪 ${item.shop}</div>
+                            ${flags ? `<div class="item-flags">${flags}</div>` : ''}
+                            ${item.originalName !== item.name ? `<div class="item-meta">Eredeti: ${item.originalName}</div>` : ''}
+                            ${metadata}
+                        </div>
+                        <div class="item-price">
+                            <div class="price-value">${item.price.toLocaleString()} Ft</div>
+                            <span class="stock-badge ${item.inStock ? 'stock-in' : 'stock-out'}">
+                                ${item.inStock ? '✅ Raktáron' : '⚠️ Nincs raktáron'}
+                            </span>
+                            <div class="item-actions">
+                                <a href="${item.productUrl}" target="_blank" class="btn btn-primary">🛒 Vásárlás</a>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getVariantEmoji(variant) {
+            const emojis = {
+                'GOLDEN': '👑',
+                'FULL-ART': '🎨',
+                'FOIL': '✨',
+                'Sima': '📄'
+            };
+            return emojis[variant] || '📦';
+        }
+
+        function toggleGroup(index) {
+            const items = document.getElementById(`items-${index}`);
+            const toggle = document.getElementById(`toggle-${index}`);
+            
+            if (items.classList.contains('open')) {
+                items.classList.remove('open');
+                toggle.classList.remove('open');
+            } else {
+                items.classList.add('open');
+                toggle.classList.add('open');
+            }
+        }
+
+        // Automatikus keresés betöltéskor
+        window.addEventListener('load', () => {
+            searchCard();
+        });
+    </script>
+</body>
+</html>
